@@ -21,7 +21,7 @@ func TestC2_StoreVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !eligible(product, version) {
-		t.Fatalf("%s is %s %s: want Valkey 9.1.x; a fallback store is not conformance-eligible (DESIGN §C1, §C2)", bin, product, version)
+		t.Fatalf("%s is %s %s: want Valkey 9.1.x or 9.2.x; a fallback store is not conformance-eligible (DESIGN §C1, §C2)", bin, product, version)
 	}
 	// The running server reports the same version.
 	s := start(t, storeproc.Fast)
