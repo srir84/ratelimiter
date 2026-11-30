@@ -1,6 +1,8 @@
 # Rate limiter
 
 [![tests](https://github.com/srir84/ratelimiter/actions/workflows/ci.yml/badge.svg)](https://github.com/srir84/ratelimiter/actions/workflows/ci.yml)
+[![Code Map](https://img.shields.io/badge/architecture-interactive%20code%20map-blue)](https://srir84.github.io/ratelimiter/)
+[![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 A rate limiter decides how many requests each user may make, for example 10 a second. This one is for a service that runs on several servers at once. It gives each user exactly their share, however many servers there are, and gives a request back when the work behind it fails.
 
@@ -66,6 +68,12 @@ Most Redis rate limiters are an `INCR` plus `EXPIRE`, or a Lua script that trust
 | Lost state | A wiped key becomes a full bucket again | Missing or damaged state is held back until an operator repairs it, never reset to full |
 
 The core promise: in any window of `T` seconds, one user's allowed calls are at most `capacity + rate × T`, plus any refunds. The tests check this against the logs of every integration and harness run.
+
+**Start reading the code at:**
+- [`internal/scripts/acquire.lua`](internal/scripts/acquire.lua) & [`internal/scripts/refund.lua`](internal/scripts/refund.lua) — atomic store-clock token bucket and exact-once refund scripts
+- [`internal/receipt/signer.go`](internal/receipt/signer.go) — signed refund receipts preventing duplicate or forged credits
+- [`limiter/limiter.go`](limiter/limiter.go) — Go public API and closed error taxonomy (`Allowed`, `Limited`, `outcome_unknown`, …)
+- [`refmodel/`](refmodel/) — independent Python reference model that replays logs and recomputes every balance in integer arithmetic
 
 Add it to a Go service with `go get github.com/srir84/ratelimiter/limiter`. You create a limiter once, then make one call per request:
 
@@ -145,16 +153,17 @@ make run SCENARIO=scenarios/smoke-ramp.toml              # the same run with it:
 
 The [developer guide](docs/developer-guide.md) covers starting a store, embedding the library, and every test command.
 
-## How this was built
+## Engineering & verification process
 
-This project was built with AI coding agents. The author set the goals, made the design decisions (recorded in [DESIGN.md](DESIGN.md)), and reviewed the results. Claude Code and Codex helped write the documents and wrote the code in small steps, following [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) and the coding rules in [AGENTS.md](AGENTS.md). No step counted as done until the linters, the tests and the mutation tests passed. The agent instruction files stay in the repository so the process is visible.
+The specification ([SPEC.md](SPEC.md)), failure-mode architecture ([DESIGN.md](DESIGN.md)), fault-injection harness, and acceptance gates were defined up front and executed step-by-step (using AI coding agents for implementation under strict automated verification). No milestone counted as done until linters, Go race tests, Valkey script conformance tests, differential Python checks, and mutation tests all passed.
 
 ## Where to read next
 
+- **Interactive architecture & code map:** [srir84.github.io/ratelimiter](https://srir84.github.io/ratelimiter/) (source: [`docs/code-map.html`](docs/code-map.html)).
 - **Curious how it fits together:** [ARCHITECTURE.md](ARCHITECTURE.md) §1 and §4 show the pieces and the main flows as pictures.
 - **Adding it to a service:** [docs/host-integration.md](docs/host-integration.md).
 - **Running the store:** [docs/operator-guide.md](docs/operator-guide.md).
-- **Working on the code:** [docs/developer-guide.md](docs/developer-guide.md). There is also an interactive [code map](docs/code-map.html) linked to the source. GitHub shows that file as code, so download it and open it in a browser.
+- **Working on the code:** [docs/developer-guide.md](docs/developer-guide.md).
 - **The exact rules:** [SPEC.md](SPEC.md) (what it must do), [DESIGN.md](DESIGN.md) (how it is built) and [HARNESS.md](HARNESS.md) (the test rig).
 
 ## License

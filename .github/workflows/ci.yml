@@ -1,9 +1,9 @@
 name: tests
 
-# Started by hand for now: the repository is private, and macOS runner minutes count ten
-# times against the free allowance. When the repository is public, add `push` and
-# `pull_request` triggers here.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
     inputs:
       extended:
@@ -23,6 +23,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  linux-unit:
+    name: Linux Go unit tests (-race)
+    if: ${{ !inputs.store_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go test -race -count=1 ./...
+
   checks:
     name: lint, unit and Python tests
     if: ${{ !inputs.store_only }}
