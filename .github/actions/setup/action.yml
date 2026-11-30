@@ -18,11 +18,36 @@ runs:
         cache: pip
         cache-dependency-path: requirements-dev.txt
 
-    - name: Install Valkey, PostgreSQL 14 and luacheck
+    - name: Install PostgreSQL 14 and luacheck
       shell: bash
       run: |
-        brew install valkey postgresql@14 luacheck
+        brew install postgresql@14 luacheck
         echo "$(brew --prefix postgresql@14)/bin" >> "$GITHUB_PATH"
+
+    - name: Cache Valkey 9.1.2 (pinned store version per DESIGN §C2)
+      id: valkey-cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.local/valkey-9.1.2
+        key: valkey-9.1.2-${{ runner.os }}-${{ runner.arch }}
+
+    - name: Build Valkey 9.1.2 from pinned source tarball
+      if: steps.valkey-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/valkey-build"
+        mkdir -p "$dir" ~/.local/valkey-9.1.2
+        curl -fsSL --retry 3 -o "$dir/valkey.tar.gz" \
+          https://github.com/valkey-io/valkey/archive/refs/tags/9.1.2.tar.gz
+        echo "19c23908e7d57e8d91ef85b41f5646307582f10f4f0fb999bbf89ed24ec9c983  $dir/valkey.tar.gz" | shasum -a 256 -c -
+        tar -xzf "$dir/valkey.tar.gz" -C "$dir"
+        make -C "$dir/valkey-9.1.2" -j "$(sysctl -n hw.ncpu)" valkey-server
+        cp "$dir/valkey-9.1.2/src/valkey-server" ~/.local/valkey-9.1.2/valkey-server
+
+    - name: Put Valkey 9.1.2 on PATH
+      shell: bash
+      run: echo "$HOME/.local/valkey-9.1.2" >> "$GITHUB_PATH"
 
     # Homebrew's stylua is newer than the pinned 2.5.x, so take the release archive.
     - name: Install stylua 2.5.2

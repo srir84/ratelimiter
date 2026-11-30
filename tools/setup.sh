@@ -140,14 +140,14 @@ find_store() {
     return 1
   fi
   store_line=$("$store_bin" --version 2>/dev/null) || return 1
-  local valkey_9='^Valkey server v=9\.[12]\.[0-9]+( |$)'
-  [[ $store_line =~ $valkey_9 ]]
+  local valkey_91='^Valkey server v=9\.1\.[0-9]+( |$)'
+  [[ $store_line =~ $valkey_91 ]]
 }
 if find_store; then
   say "store: $store_bin: ${store_line%% sha=*}"
 else
   if [ -n "$store_bin" ]; then
-    reason="store binary $store_bin is not Valkey 9.1.x/9.2.x (${store_line:-no version output})"
+    reason="store binary $store_bin is not Valkey 9.1.x (${store_line:-no version output})"
   else
     reason="no store binary found (RL_STORE_BIN, valkey-server, redis-server)"
   fi
@@ -155,7 +155,7 @@ else
     if find_store; then
       say "store: $store_bin: ${store_line%% sha=*}"
     else
-      warn "after the install the store binary is still not Valkey 9.1.x/9.2.x: ${store_line:-none}"
+      warn "after the install the store binary is still not Valkey 9.1.x: ${store_line:-none}"
     fi
   fi
 fi

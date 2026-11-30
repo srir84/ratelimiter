@@ -113,7 +113,7 @@ func writeResults(passed bool) error {
 	return os.Rename(tmp.Name(), filepath.Join(dir, "conformance.json"))
 }
 
-// eligible reports whether the store is on the supported Valkey 9.1+ product line (§C2).
+// eligible reports whether the store is the pinned product line, Valkey 9.1.x (§C2).
 func eligible(product, version string) bool {
-	return product == "Valkey" && (strings.HasPrefix(version, "9.1.") || strings.HasPrefix(version, "9.2."))
+	return product == "Valkey" && strings.HasPrefix(version, "9.1.")
 }

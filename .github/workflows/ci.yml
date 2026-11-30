@@ -34,8 +34,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Install luacheck (needed by tools/mutate and tools/trace unit tests)
-        run: sudo apt-get update && sudo apt-get install -y lua-check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install luacheck and Python dev tools (needed by tools/trace and tools/mutate)
+        run: |
+          sudo apt-get update && sudo apt-get install -y lua-check
+          python3 -m pip install -r requirements-dev.txt
       - run: go test -race -count=1 ./...
 
   checks:
