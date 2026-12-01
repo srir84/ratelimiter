@@ -4,13 +4,16 @@
 [![Code Map](https://img.shields.io/badge/architecture-interactive%20code%20map-blue)](https://srir84.github.io/ratelimiter/)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-A rate limiter decides how many requests each user may make, for example 10 a second. This one is for a service that runs on several servers at once. It gives each user exactly their share, however many servers there are, and gives a request back when the work behind it fails.
+**Fault-tested distributed rate limiter in Go + Valkey/Redis Lua: one shared per-user token budget across servers, signed exact-once failure refunds, and an independent Python differential oracle.**
 
-It is a Go library, a piece of code that each server includes. The shared counts live in a small, fast database called the store. The store is [Valkey](https://valkey.io), a free, open-source copy of the popular Redis database.
+![Three servers share one budget store](diagrams/README-d1-92790af1.png)
 
-**Status:** a complete v1, built and tested end to end on one laptop. It has not run in production. The safety check passed in every test run, including runs where the store was stopped, paused, wiped or at its capacity limit. See [Results](#results).
+### In 15 seconds
+- **Performance & safety:** **21.4K decisions/s** at **<3 ms p99** (`everysec`/`barrier` profiles), with **0 safety violations** across all 8 fault-injection runs (store stopped, paused, wiped, and OOM) and all 833+ refunded calls credited exactly once ([Results](#results)).
+- **Compact core, industrial verification:** **~7.1K LOC** embeddable Go library + 13 atomic store-clock Lua scripts (`limiter/` + `internal/`), backed by 6 test layers, mutation testing, and an independent integer-arithmetic Python oracle (`refmodel/`).
+- **Explore or verify fast:** Browse the [interactive architecture & code map](https://srir84.github.io/ratelimiter/), skip to [What makes it different](#for-engineers-what-makes-it-different), or run all 16 product packages in 20 seconds with Go alone ([Try it](#try-it)).
 
-> **Quick navigation:** Skip to [What makes it different](#for-engineers-what-makes-it-different), explore the [interactive architecture & code map](https://srir84.github.io/ratelimiter/), or run all 16 product packages locally in 20 seconds with Go alone ([Try it](#try-it)).
+**Status:** a complete v1, built and tested end to end on one laptop. It has not run in production; the safety check passed in every test and fault run.
 
 ## The idea in plain words
 
@@ -30,8 +33,6 @@ Each request spends one token from the user's budget, the way each refill uses u
 - **No guessing.** When the store is down, slow or damaged, the library says exactly what happened instead of quietly allowing or refusing.
 
 Why it matters: limits protect a service from overload, stop one heavy user from crowding out everyone else, and cap spending on paid APIs.
-
-![Three servers share one budget store](diagrams/README-d1-92790af1.png)
 
 <details><summary>Diagram source (mermaid — flowchart)</summary>
 
