@@ -8,7 +8,9 @@ A rate limiter decides how many requests each user may make, for example 10 a se
 
 It is a Go library, a piece of code that each server includes. The shared counts live in a small, fast database called the store. The store is [Valkey](https://valkey.io), a free, open-source copy of the popular Redis database.
 
-**Status:** a complete v1, built and tested end to end on one laptop. It has not run in production. The safety check passed in every test run, including runs where the store was stopped, paused, wiped or at its capacity limit. See [Results](#results). Engineers can skip to [What makes it different](#for-engineers-what-makes-it-different).
+**Status:** a complete v1, built and tested end to end on one laptop. It has not run in production. The safety check passed in every test run, including runs where the store was stopped, paused, wiped or at its capacity limit. See [Results](#results).
+
+> **Quick navigation:** Skip to [What makes it different](#for-engineers-what-makes-it-different), explore the [interactive architecture & code map](https://srir84.github.io/ratelimiter/), or run all 16 product packages locally in 20 seconds with Go alone ([Try it](#try-it)).
 
 ## The idea in plain words
 
@@ -68,6 +70,20 @@ Most Redis rate limiters are an `INCR` plus `EXPIRE`, or a Lua script that trust
 | Lost state | A wiped key becomes a full bucket again | Missing or damaged state is held back until an operator repairs it, never reset to full |
 
 The core promise: in any window of `T` seconds, one user's allowed calls are at most `capacity + rate × T`, plus any refunds. The tests check this against the logs of every integration and harness run.
+
+![Rate limiter product, Valkey store, and admin tool architecture](diagrams/ARCHITECTURE-d1-6d7c8a62.png)
+
+### Repository layout (product vs. verification rig)
+
+The embeddable library itself is compact (**~6,360 lines of Go + 728 lines of Lua** across 13 scripts); most of the repository is the independent verification and fault-injection rig around it:
+
+| Path | Role |
+|---|---|
+| [`limiter/`](limiter/) & [`internal/`](internal/) | The Go library, RESP client, receipt signer, and 13 atomic Valkey Lua scripts (`internal/scripts/`) |
+| [`cmd/rladmin/`](cmd/rladmin/) | Operator CLI for epoch fencing, quarantine repair, and store inspection |
+| [`harness/`](harness/), [`scenarios/`](scenarios/), [`runs/`](runs/) | 3-server PostgreSQL load & fault-injection test rig plus recorded run reports |
+| [`refmodel/`](refmodel/) & [`report/`](report/) | Independent Python integer-arithmetic differential oracle and report validator |
+| [`tools/`](tools/) | Spec traceability checker (`bin/trace`) and mutation testing engine (`bin/mutate`) |
 
 **Start reading the code at:**
 - [`internal/scripts/acquire.lua`](internal/scripts/acquire.lua) & [`internal/scripts/refund.lua`](internal/scripts/refund.lua) — atomic store-clock token bucket and exact-once refund scripts
@@ -141,7 +157,19 @@ If a few extra requests after a rare crash are acceptable, as they are for most 
 
 ## Try it
 
-You need macOS with Homebrew, Go 1.24 or later, Valkey 9.1, Python 3.13 or later and PostgreSQL 14 or later. Then:
+### 1. Verify the Go library in 20 seconds (Linux or macOS, Go 1.24+ only)
+
+No Valkey, PostgreSQL, or Python required — runs all 16 product, protocol, receipt, and store-adapter packages under `-race` against an in-process fake store:
+
+```bash
+git clone https://github.com/srir84/ratelimiter.git
+cd ratelimiter
+go test -race -count=1 ./limiter/... ./internal/...
+```
+
+### 2. Full store, Lua script, and fault-injection harness
+
+Needs macOS with Homebrew, Go 1.24+, Valkey 9.1, Python 3.13+, and PostgreSQL 14+:
 
 ```bash
 make setup    # checks versions, installs the lint tools, sets up the test database
